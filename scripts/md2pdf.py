@@ -33,7 +33,7 @@ from reportlab.lib.enums import TA_LEFT, TA_CENTER, TA_JUSTIFY
 from reportlab.lib.utils import ImageReader
 from reportlab.platypus import (
     BaseDocTemplate, PageTemplate, Frame, Paragraph, Spacer, PageBreak,
-    Table, TableStyle, NextPageTemplate, Flowable, Image as RLImage
+    Table, TableStyle, NextPageTemplate, Flowable, Image as RLImage, KeepTogether
 )
 from reportlab.pdfbase import pdfmetrics
 from reportlab.pdfbase import pdfdoc
@@ -925,6 +925,21 @@ class SectionBanner(Flowable):
             c.setFont(font, self._size); c.drawString(x, text_y, txt)
             x += c.stringWidth(txt, font, self._size)
 
+class KeepWithTableStart(KeepTogether):
+    """keepWithNext group used by the doc template. When the group ends in a
+    Table, only the table's header and first body row have to fit next to the
+    heading; a long table still starts on the current page and splits there
+    instead of pushing heading + table to a new page and leaving a gap."""
+    def wrap(self, aW, aH):
+        W, H = KeepTogether.wrap(self, aW, aH)
+        last = self._content[-1]
+        rows = getattr(last, "_rowHeights", None) if isinstance(last, Table) else None
+        if rows:
+            rr = last.repeatRows
+            head = rr if isinstance(rr, int) else max(rr) + 1
+            self._H -= sum(rows[head + 1:])
+        return W, H
+
 # ═══════════════════════════════════════════════════════════════════════
 # PDF BUILDER
 # ═══════════════════════════════════════════════════════════════════════
@@ -1515,6 +1530,17 @@ class PDFBuilder:
             path = os.path.join(self.input_dir, path)
         return path
 
+    @staticmethod
+    def _image_title(raw):
+        m = re.search(r'\s+(["\'])(.*)\1\s*$', raw.strip())
+        return m.group(2).strip() if m else ""
+
+    def _image_caption(self, src, alt):
+        mode = self.cfg.get("image_captions", "alt")
+        if mode == "title":
+            return self._image_title(src)
+        return alt if mode == "alt" else ""
+
     def _image_flowables(self, src, alt=""):
         ST = self.ST
         clean_src = self._clean_image_src(src)
@@ -1528,8 +1554,10 @@ class PDFBuilder:
             img = RLImage(path, width=iw * scale, height=ih * scale)
             img.hAlign = "CENTER"
             flowables = [Spacer(1, 2*mm), img]
-            if alt:
-                flowables.append(Paragraph(md_inline(alt, self.accent_hex), ST['caption']))
+            caption = self._image_caption(src, alt)
+            if caption:
+                img.keepWithNext = 1
+                flowables.append(Paragraph(md_inline(caption, self.accent_hex), ST['caption']))
             flowables.append(Spacer(1, 2*mm))
             return flowables
         except Exception as e:
@@ -1989,7 +2017,21 @@ class PDFBuilder:
                 i += 1
             continue
 
+        self._carry_keep_with_next(story)
         return story, toc
+
+    @staticmethod
+    def _carry_keep_with_next(story):
+        """reportlab groups a keepWithNext run with the one flowable after it.
+        A Spacer there (H3's trailing gap, the gap before a table, image, math
+        or callout) would become that partner, leaving the heading alone at the
+        page bottom; let Spacers pass the binding on to the real content."""
+        carry = False
+        for f in story:
+            if carry and isinstance(f, Spacer):
+                f.keepWithNext = 1
+                continue
+            carry = bool(f.getKeepWithNext())
 
     def build_toc(self, toc):
         ST = self.ST; ah = self.accent_hex; ink = self.T["ink"]
@@ -2019,7 +2061,8 @@ class PDFBuilder:
                               leftMargin=self.lm, rightMargin=self.rm,
                               topMargin=self.tm, bottomMargin=self.bm,
                               title=self.cfg.get("title", ""),
-                              author=self.cfg.get("author", ""))
+                              author=self.cfg.get("author", ""),
+                              keepTogetherClass=KeepWithTableStart)
 
         templates = [
             PageTemplate(id='normal', frames=[body_frame], onPage=self._normal_page),
@@ -2127,6 +2170,8 @@ class PDFBuilder:
 # ═══════════════════════════════════════════════════════════════════════
 # CLI
 # ═══════════════════════════════════════════════════════════════════════
+IMAGE_CAPTION_MODES = ("alt", "title", "none")
+
 def parse_frontmatter(md_text):
     """Return (frontmatter, markdown_without_frontmatter). Simple key: value parser."""
     fm_match = re.match(r'^---\s*\n(.*?)\n---\s*(?:\n|$)', md_text, re.DOTALL)
@@ -2206,6 +2251,8 @@ def main():
     parser.add_argument("--wm-spacing-x", default=None, type=float, help="Watermark horizontal spacing in pt (default 9999 = single centered per page)")
     parser.add_argument("--wm-spacing-y", default=None, type=float, help="Watermark vertical spacing in pt (default 9999 = single centered per page)")
     parser.add_argument("--heading-top-spacer", default=None, type=float, help="Top spacer before H1/H2 chapter titles in mm (default 5)")
+    parser.add_argument("--image-captions", default=None, choices=IMAGE_CAPTION_MODES,
+                        help="Caption under images: alt (default) = alt text, title = only ![alt](src \"title\"), none = no captions")
     args = parser.parse_args()
 
     with open(args.input, encoding='utf-8') as f:
@@ -2234,6 +2281,9 @@ def main():
     banner = args.banner if args.banner is not None else fm_get(frontmatter, "banner", default=_default_banner)
     if str(banner).lower() == "none":
         banner = ""
+    image_captions = args.image_captions or str(fm_get(frontmatter, "image-captions", "image_captions", default="alt")).strip().lower()
+    if image_captions not in IMAGE_CAPTION_MODES:
+        parser.error(f"image-captions must be one of {', '.join(IMAGE_CAPTION_MODES)}, got {image_captions!r}")
 
     config = {
         "title": title,
@@ -2264,6 +2314,7 @@ def main():
         "wm_spacing_x": args.wm_spacing_x if args.wm_spacing_x is not None else parse_float(fm_get(frontmatter, "wm-spacing-x", "wm_spacing_x"), 9999),
         "wm_spacing_y": args.wm_spacing_y if args.wm_spacing_y is not None else parse_float(fm_get(frontmatter, "wm-spacing-y", "wm_spacing_y"), 9999),
         "heading_top_spacer": args.heading_top_spacer if args.heading_top_spacer is not None else parse_float(fm_get(frontmatter, "heading-top-spacer", "heading_top_spacer"), 5),
+        "image_captions": image_captions,
         # Resolve relative image paths in the markdown against its directory
         "input_dir": os.path.dirname(os.path.abspath(args.input)),
     }

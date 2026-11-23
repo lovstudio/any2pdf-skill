@@ -15,7 +15,7 @@ depends_on:
   - lov-branding-consistency
 metadata:
   author: contributors
-  version: "1.5.6"
+  version: "1.6.0"
   tags:
     - markdown
     - pdf
@@ -118,6 +118,13 @@ is never the default merely because the user omitted a style.
 | Image as cover | `--image-cover true` (requires `--frontispiece`) |
 | Back cover image | `--banner <path>` |
 | Back cover text | `--disclaimer "声明"` and/or `--copyright "© 信息"` |
+| Images already carry their own title | `--image-captions title` (or `none`) |
+
+Images from `lov-illustrate` keep alt as accessibility text, and its programmatic
+illustrations burn the title into the image. The default `alt` mode would print that
+alt again as a caption, so pass `--image-captions title`: only an explicit Markdown
+title such as `![alt](fig.png "图 3 来源：…")` becomes a caption. Use `none` when no
+image in the document should get one.
 
 ### Theme Name Mapping
 
@@ -206,6 +213,16 @@ into the builder, and the image handler resolves relative paths against it. Miss
 images now also emit a `WARN: image not found: ...` to stderr instead of silently
 dropping.
 
+### Headings Orphaned Above Tables and Images
+
+H3–H5 styles set `keepWithNext`, but reportlab binds a keepWithNext run only to the
+single flowable after it. The `Spacer` placed before tables, images, math and
+callouts (and after every H3) became that partner, so the heading stayed at the
+page bottom while its table or image moved to the next page. **Fix**:
+`_carry_keep_with_next()` lets such Spacers pass the binding on, and the doc
+template's `KeepWithTableStart` requires only the heading plus the table header and
+first body row to fit, so long tables still start and split on the current page.
+
 ### Multi-Line Image References (pandoc `--wrap=auto`)
 
 When feeding pandoc's output into md2pdf, pandoc's default `--wrap=auto` (72 cols)
@@ -257,6 +274,7 @@ arguments take precedence over frontmatter values.
 | `--code-max-lines` | `code-max-lines` | `30` | Max lines per code block |
 | `--image-cover` | `image-cover` | `false` | Use frontispiece as full-bleed cover (page 1), text cover becomes page 2 |
 | `--heading-top-spacer` | `heading-top-spacer` | `5` | Top spacer before H1/H2 chapter titles in mm |
+| `--image-captions` | `image-captions` | `alt` | Caption under images: `alt` = alt text, `title` = only `![alt](src "title")`, `none` = no captions |
 | `--wm-size` | `wm-size` | auto (half page width) | Watermark font size; auto-scales so text width ≈ 50% of page width |
 | `--wm-opacity` | `wm-opacity` | `0.1` | Watermark opacity (0.0–1.0) |
 | `--wm-angle` | `wm-angle` | `35` | Watermark rotation angle in degrees |
@@ -395,7 +413,7 @@ sudo apt install fonts-dejavu-core fonts-liberation fonts-freefont-ttf fonts-not
 
 ## 维护备注
 
-- 默认 layout 对每个 H2 强制 `PageBreak`（md2pdf.py:1899），中文大纲类文档会产出大量半空页；在自定义主题的 `layout` 里加 `"continuous_headings": true`（`songti-reading` 用的就是这个）（2026-09-05, 1c67671）
+- 默认 layout 对每个 H2 强制 `PageBreak`（md2pdf.py:1927），中文大纲类文档会产出大量半空页；在自定义主题的 `layout` 里加 `"continuous_headings": true`（`songti-reading` 用的就是这个）（2026-09-05, 1c67671）
 - 正文里的 ASCII 流程图会按普通文本断词换行；靠调小 `code_size`/`code_leading`（如 10.0→8.6、16.2→14.2）让整行放得下，不要改图（2026-09-05, 1c67671）
 - 实际脚本路径是 `scripts/md2pdf.py`，SKILL.md 正文写的 `md2pdf/scripts/md2pdf.py` 不存在（2026-09-05, 1c67671）
 

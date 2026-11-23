@@ -3,6 +3,19 @@
 All notable changes to this skill are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/)
 
+## [1.6.0] - 2026-11-23
+
+### Fixed
+
+- 标题不再孤悬在表格、图片之上：H3–H5 的 `keepWithNext` 原本只绑到紧随其后的 `Spacer`（表格、图片、公式、callout 之前的间距，以及每个 H3 之后的 1mm），标题留在页底、表格或图片落到下一页；现在 Spacer 会把绑定传给真正的内容。H3 后接正文段落的同类孤行一并修复
+- 标题后接长表格时只要求“标题 + 表头 + 首行”放得下（`KeepWithTableStart`），长表格仍在当前页起排并跨页拆分，不会整体推到下一页留下大片空白
+- 有图注的图片与图注保持同页
+
+### Added
+
+- `--image-captions alt|title|none`（frontmatter `image-captions`）：默认 `alt` 与旧版一致；`title` 只把显式的 `![alt](src "图注")` title 渲染为图注，适合 `lov-illustrate` 这类 alt 只作无障碍文本、图内已有标题的插图；`none` 不渲染图注。非法值报错退出
+- tests/test_keep_with_next.py：逐个垂直位置扫描“标题 + 表格 / 图片 / 段落”，并校验长表格不被整体推页
+
 ## [1.5.6] - 2026-11-20
 
 ### Fixed
