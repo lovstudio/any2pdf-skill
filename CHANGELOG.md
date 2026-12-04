@@ -3,6 +3,22 @@
 All notable changes to this skill are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/)
 
+## [1.7.0] - 2026-12-04
+
+### Fixed
+
+- 中文标点避头尾：全角 ，；：！？》〉）」』】〕｝］％…・ 不再出现在行首；两个收尾标点在行末相遇（」，、。」、）；）时，前一个字或整个拉丁词跟着换到下一行（「ChatCut）；」不再断成「ChatCu / t）；」）；行末不留开括号；悬挂的标点不再把这一行的空格压没（「• Token 一」不再变成「•Token一」）。实现是 `_break_cjk_lines()`，只在 reportlab 4.x 且断行函数签名对得上时启用（在 4.4.10 上核对过），否则打印一行 WARN 并沿用 reportlab 原生断行；运行中出错也退回原生断行
+- 拉丁单词溢出时往回找断点的范围从半行扩到整行，窄表格里的英文词不再被拦腰断开
+- 行内图片（emoji）正好溢出行尾时，reportlab 原生 CJK 断行会报 `TypeError: ord() expected a character`；现在图片整体换到下一行
+- 表头、表格单元格和代码块使用 `wordWrap='CJK'`，中英混排按中文边界断行
+- 章节书签和目录链接落在标题所在的页：`ChapterMark` 是标题前的零高度 flowable，keepWithNext 或分页（分页布局里它在 `PageBreak` 之前）把标题推到下一页时，书签还留在上一页；现在标题绘制时把目标重新绑定到自己，跳转定位到标题、保持当前缩放
+- 文档没有 H1 时，H2 书签放在顶层，不再全部嵌在第一个 H2 下面
+
+### Added
+
+- H3 作为下一级书签（无 H1 时是第二级，有 H1 时是第三级）；有子项的书签默认折叠
+- tests/test_cjk_layout.py：按宽度扫描校验避头尾、整词换行、悬挂不挤压、行内图片不报错、版本不符时退回原生断行，并校验书签层级和落页
+
 ## [1.6.0] - 2026-11-23
 
 ### Fixed
