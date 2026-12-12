@@ -37,7 +37,7 @@ def sections(kind, block):
     return "\n\n".join(f"## {kind} {k:02d}\n\n{filler(k)}\n\n{block(k)}\n\n收尾正文。" for k in SWEEP)
 
 
-def render(md):
+def render(md, theme="warm-academic"):
     placements = []
 
     class RecordingDoc(MODULE.BaseDocTemplate):
@@ -46,7 +46,7 @@ def render(md):
 
     MODULE._outline_level[0] = -1
     cfg = {
-        "theme": MODULE.load_theme("warm-academic"), "page_size": MODULE.A4, "title": "回归",
+        "theme": MODULE.load_theme(theme), "page_size": MODULE.A4, "title": "回归",
         "cover": True, "toc": False, "banner": "", "input_dir": str(ROOT),
         "code_max_lines": 30, "heading_top_spacer": 5,
     }
@@ -60,11 +60,14 @@ def text_of(flowable):
     return flowable.getPlainText().strip() if isinstance(flowable, MODULE.Paragraph) else None
 
 
-def pairs(placements, heading_prefix, partner):
-    """(heading page, page of the first partner flowable after it, page of the filler before it) per section."""
+def pairs(placements, heading, partner):
+    """(heading page, page of the first partner flowable after it, page of the filler before it) per section.
+
+    `heading` is a text prefix of a heading Paragraph, or a predicate for other heading flowables."""
+    is_heading = heading if callable(heading) else lambda f: (text_of(f) or "").startswith(heading)
     out = []
     for i, (page, f) in enumerate(placements):
-        if not (text_of(f) or "").startswith(heading_prefix):
+        if not is_heading(f):
             continue
         before = next(p for p, g in reversed(placements[:i]) if (text_of(g) or "").startswith("第 "))
         after = next(p for p, g in placements[i + 1:] if partner(g))
@@ -112,6 +115,20 @@ class HeadingKeepWithNextTests(unittest.TestCase):
         rows = pairs(self.placements, "插图标题", lambda f: isinstance(f, MODULE.RLImage))
         captions = pairs(self.placements, "插图标题", lambda f: getattr(getattr(f, "style", None), "name", "") == "Caption")
         self.assertEqual([p for _, p, _ in rows], [p for _, p, _ in captions])
+
+
+class SectionBannerKeepWithNextTests(unittest.TestCase):
+    def test_banner_stays_with_following_paragraph(self):
+        # consulting-navy H2s are inline SectionBanners with no page break, so the
+        # growing filler alone walks each banner down to the page bottom.
+        md = "# 回归\n\n" + "\n\n".join(f"{filler(k)}\n\n## 色块 {k:02d}\n\n紧跟色块标题的正文。" for k in SWEEP)
+        rows = pairs(render(md, "consulting-navy"), lambda f: isinstance(f, MODULE.SectionBanner),
+                     lambda f: (text_of(f) or "").startswith("紧跟色块标题"))
+        self.assertEqual(len(rows), len(SWEEP))
+        orphans = [k for k, (h, p, _) in zip(SWEEP, rows) if h != p]
+        self.assertEqual(orphans, [], f"banner separated from its content at sections {orphans}")
+        moved = [k for k, (h, _, b) in zip(SWEEP, rows) if h != b]
+        self.assertTrue(moved, "sweep never reached the page bottom; the test would pass vacuously")
 
 
 class ImageCaptionModeTests(unittest.TestCase):

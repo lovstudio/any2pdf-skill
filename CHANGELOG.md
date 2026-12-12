@@ -3,6 +3,16 @@
 All notable changes to this skill are documented here.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/)
 
+## [1.7.1] - 2026-12-12
+
+### Fixed
+
+- `consulting-navy` 的章节色块标题（`SectionBanner`）不再单独落在页底：它原先没有 keepWithNext，排到页底时正文落到下一页；现在色块标题与后面的内容同页，标题后的间距照 1.6.0 的规则把绑定传给正文、小标题或表格
+
+### Added
+
+- tests/test_keep_with_next.py：在 `consulting-navy` 下用逐段加长的正文把色块标题推过页面各个位置，校验它与紧随的正文同页
+
 ## [1.7.0] - 2026-12-04
 
 ### Fixed

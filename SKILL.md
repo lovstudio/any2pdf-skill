@@ -15,7 +15,7 @@ depends_on:
   - lov-branding-consistency
 metadata:
   author: contributors
-  version: "1.7.0"
+  version: "1.7.1"
   tags:
     - markdown
     - pdf
@@ -439,6 +439,7 @@ sudo apt install fonts-dejavu-core fonts-liberation fonts-freefont-ttf fonts-not
 - 默认 layout 对每个 H2 强制 `PageBreak`（md2pdf.py:2142），中文大纲类文档会产出大量半空页；在自定义主题的 `layout` 里加 `"continuous_headings": true`（`songti-reading` 用的就是这个）（2026-09-05, 1c67671）
 - 正文里的 ASCII 流程图会按普通文本断词换行；靠调小 `code_size`/`code_leading`（如 10.0→8.6、16.2→14.2）让整行放得下，不要改图（2026-09-05, 1c67671）
 - 实际脚本路径是 `scripts/md2pdf.py`，SKILL.md 正文写的 `md2pdf/scripts/md2pdf.py` 不存在（2026-09-05, 1c67671）
+- `consulting-navy` 的 H2 色块标题（`SectionBanner`）原先没设 keepWithNext，会单独落在页底、正文排到下一页；1.7.1 起与下文同页，`tests/test_keep_with_next.py` 按页面位置扫描校验（2026-12-12）
 
 ## Runtime context (shared)
 

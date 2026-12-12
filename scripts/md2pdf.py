@@ -1106,6 +1106,7 @@ class SectionBanner(Flowable):
         self._tint = tint
         self._size = size
         self._anchor = anchor  # ChapterMark key to re-bind here (see HeadingParagraph)
+        self.keepWithNext = 1  # a section heading never ends a page alone
 
     def draw(self):
         c = self.canv
